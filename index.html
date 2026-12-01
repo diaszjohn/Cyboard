@@ -1,0 +1,255 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content="Cyboard — Quadro Kanban e Calendário em tempo real com Firebase." />
+    <title>Cyboard</title>
+    <link rel="icon" type="image/jpeg" href="/img/cyboard.jpg" />
+    <link rel="stylesheet" href="/src/style.css" />
+    <script type="module" src="/src/main.js"></script>
+  </head>
+  <body>
+    <a class="skip-link" href="#main-content">Pular para o conteúdo</a>
+
+    <header class="site-header">
+      <div class="site-header__inner">
+        <a class="brand" href="/" aria-label="Cyboard — início">
+          <img class="brand__logo" src="/img/cyboard.jpg" alt="Logo Cyboard" />
+          <span><strong>Cyboard</strong><small>Workspace</small></span>
+        </a>
+
+        <div class="header-actions">
+          <span id="user-badge" class="user-pill" hidden>
+            <span class="user-pill__dot"></span>
+            <strong id="user-email"></strong>
+          </span>
+          <button id="theme-toggle" class="button button--ghost button--sm" type="button" aria-label="Alternar tema">🌙 Escuro</button>
+          <button id="logout" class="button button--ghost button--sm" type="button" hidden>Sair</button>
+        </div>
+      </div>
+    </header>
+
+    <main id="main-content" class="page-shell">
+      <!-- Tela de Login -->
+      <section id="auth-view" class="auth-layout" aria-labelledby="auth-title">
+        <div class="hero-copy">
+          <span class="pill-badge">Cyboard Workspace</span>
+          <h1>Organize suas tarefas com clareza e velocidade.</h1>
+          <p>Gerencie fluxos em tempo real com níveis de criticidade, ressalvas, checklists interativos e calendário anual.</p>
+          <ul class="feature-list">
+            <li>Quadro Kanban interativo e visão de Calendário</li>
+            <li>Graus de urgência com alerta visual na borda</li>
+            <li>Checklist de tarefas e ressalvas direto no cartão</li>
+          </ul>
+        </div>
+
+        <form id="auth-form" class="panel auth-card" novalidate>
+          <p class="eyebrow">Acesso seguro</p>
+          <h2 id="auth-title">Entrar</h2>
+          <p id="auth-description">Use sua conta para acessar seu quadro.</p>
+
+          <div class="field-group">
+            <label for="email">E-mail</label>
+            <input id="email" name="email" type="email" autocomplete="email" placeholder="voce@exemplo.com" required />
+          </div>
+
+          <div class="field-group">
+            <label for="password">Senha</label>
+            <input id="password" name="password" type="password" autocomplete="current-password" minlength="6" placeholder="••••••••" required />
+          </div>
+
+          <p id="auth-feedback" class="feedback" role="status" aria-live="polite"></p>
+          <button id="auth-submit" class="button button--primary button--full" type="submit">Entrar</button>
+          <button id="auth-toggle" class="button button--ghost button--full" type="button">Ainda não tenho conta</button>
+          <button id="reset-password" class="link-button" type="button">Esqueci minha senha</button>
+        </form>
+      </section>
+
+      <!-- Workspace Autenticado -->
+      <section id="app-view" class="app-view" aria-labelledby="board-title" hidden>
+        <div class="board-topbar">
+          <div class="board-topbar__title">
+            <h1 id="board-title">Meu Quadro</h1>
+            <span id="total-notes-badge" class="count-pill">0 cartões</span>
+
+            <div class="view-switcher" role="tablist" aria-label="Modo de visualização">
+              <button id="view-board-btn" class="view-tab is-active" type="button" role="tab" aria-selected="true">📋 Quadro</button>
+              <button id="view-calendar-btn" class="view-tab" type="button" role="tab" aria-selected="false">📅 Calendário</button>
+            </div>
+          </div>
+
+          <div class="board-controls" aria-label="Filtros e ações do quadro">
+            <div class="search-box">
+              <input id="filter-query" type="search" placeholder="Filtrar cartões..." aria-label="Buscar notas" />
+            </div>
+
+            <select id="filter-priority" aria-label="Filtrar por gravidade">
+              <option value="all">Nível: Todos</option>
+              <option value="critica">🔥 Crítica</option>
+              <option value="alta">🟠 Alta / Urgente</option>
+              <option value="media">🟢 Média / Normal</option>
+              <option value="baixa">🔵 Baixa</option>
+            </select>
+
+            <select id="filter-tag" aria-label="Filtrar por etiqueta">
+              <option value="all">Etiqueta: Todas</option>
+            </select>
+
+            <select id="filter-date" aria-label="Filtrar por prazo">
+              <option value="all">Prazo: Todos</option>
+              <option value="overdue">Atrasadas</option>
+              <option value="today">Para hoje</option>
+              <option value="upcoming">Futuras</option>
+              <option value="none">Sem data</option>
+            </select>
+
+            <button id="clear-filters" class="button button--ghost button--sm" type="button" hidden>Limpar</button>
+            <button id="open-new-note" class="button button--primary" type="button">+ Novo cartão</button>
+          </div>
+        </div>
+
+        <div id="board-feedback" class="sr-only" role="status" aria-live="polite"></div>
+
+        <!-- Visão 1: Quadro Kanban -->
+        <div id="kanban-board" class="kanban-board" aria-label="Quadro Kanban">
+          <section class="kanban-column" data-status="pendente" aria-labelledby="heading-pendente">
+            <header class="column-header">
+              <div class="column-header__title">
+                <span class="status-dot status-dot--pending"></span>
+                <h2 id="heading-pendente">Pendente</h2>
+              </div>
+              <span class="counter" data-counter="pendente">0</span>
+            </header>
+            <div class="notes-list" data-list="pendente" aria-label="Notas pendentes"></div>
+            <button class="column-add-btn" type="button" data-quick-add>+ Adicionar cartão</button>
+          </section>
+
+          <section class="kanban-column" data-status="desenvolvimento" aria-labelledby="heading-desenvolvimento">
+            <header class="column-header">
+              <div class="column-header__title">
+                <span class="status-dot status-dot--doing"></span>
+                <h2 id="heading-desenvolvimento">Em Andamento</h2>
+              </div>
+              <span class="counter" data-counter="desenvolvimento">0</span>
+            </header>
+            <div class="notes-list" data-list="desenvolvimento" aria-label="Notas em desenvolvimento"></div>
+          </section>
+
+          <section class="kanban-column" data-status="concluido" aria-labelledby="heading-concluido">
+            <header class="column-header">
+              <div class="column-header__title">
+                <span class="status-dot status-dot--done"></span>
+                <h2 id="heading-concluido">Concluído</h2>
+              </div>
+              <span class="counter" data-counter="concluido">0</span>
+            </header>
+            <div class="notes-list" data-list="concluido" aria-label="Notas concluídas"></div>
+          </section>
+        </div>
+
+        <!-- Visão 2: Calendário Anual / Mensal -->
+        <section id="calendar-view" class="calendar-wrapper" aria-label="Calendário de entregas" hidden>
+          <div class="calendar-toolbar">
+            <div class="calendar-nav">
+              <button id="cal-prev-month" class="button button--ghost button--sm" type="button" aria-label="Mês anterior">←</button>
+              <select id="cal-month-select" aria-label="Selecionar mês">
+                <option value="0">Janeiro</option>
+                <option value="1">Fevereiro</option>
+                <option value="2">Março</option>
+                <option value="3">Abril</option>
+                <option value="4">Maio</option>
+                <option value="5">Junho</option>
+                <option value="6">Julho</option>
+                <option value="7">Agosto</option>
+                <option value="8">Setembro</option>
+                <option value="9">Outubro</option>
+                <option value="10">Novembro</option>
+                <option value="11">Dezembro</option>
+              </select>
+              <select id="cal-year-select" aria-label="Selecionar ano"></select>
+              <button id="cal-next-month" class="button button--ghost button--sm" type="button" aria-label="Próximo mês">→</button>
+              <button id="cal-today-btn" class="button button--ghost button--sm" type="button">Hoje</button>
+            </div>
+            <p id="cal-summary" class="calendar-summary">0 cartões agendados neste mês</p>
+          </div>
+
+          <div class="calendar-weekdays" aria-hidden="true">
+            <span>Dom</span>
+            <span>Seg</span>
+            <span>Ter</span>
+            <span>Qua</span>
+            <span>Qui</span>
+            <span>Sex</span>
+            <span>Sáb</span>
+          </div>
+
+          <div id="calendar-grid" class="calendar-grid" role="grid"></div>
+        </section>
+      </section>
+    </main>
+
+    <!-- Modal de Criação / Edição de Cartão -->
+    <dialog id="note-modal" class="note-modal" aria-labelledby="modal-heading">
+      <form id="note-form" class="note-form" novalidate>
+        <div class="modal-header">
+          <h2 id="modal-heading">Novo cartão</h2>
+          <button id="close-modal" class="button button--icon" type="button" aria-label="Fechar janela">✕</button>
+        </div>
+
+        <div class="field-group">
+          <label for="note-title">Título</label>
+          <input id="note-title" name="title" maxlength="80" required placeholder="Ex.: Corrigir autenticação no deploy" />
+        </div>
+
+        <div class="note-form__meta-fields">
+          <div class="field-group">
+            <label for="note-priority">Grau de necessidade</label>
+            <select id="note-priority" name="priority">
+              <option value="baixa">🔵 Baixa (Pode esperar)</option>
+              <option value="media" selected>🟢 Média (Normal)</option>
+              <option value="alta">🟠 Alta (Urgente)</option>
+              <option value="critica">🔥 Crítica (Perigo / Imediato)</option>
+            </select>
+          </div>
+          <div class="field-group">
+            <label for="note-due-date">Data de entrega</label>
+            <input id="note-due-date" name="dueDate" type="date" />
+          </div>
+        </div>
+
+        <div class="field-group">
+          <label for="note-tag">Etiqueta</label>
+          <input id="note-tag" name="tag" list="tag-suggestions" maxlength="24" placeholder="Ex.: Backend, Bug, Faculdade" />
+          <datalist id="tag-suggestions"></datalist>
+        </div>
+
+        <div class="field-group">
+          <label for="note-content">Descrição</label>
+          <textarea id="note-content" name="content" maxlength="1000" rows="3" placeholder="Detalhes gerais da tarefa..."></textarea>
+        </div>
+
+        <div class="field-group">
+          <label for="note-remarks">⚠️ Ressalvas / Observações importantes</label>
+          <textarea id="note-remarks" name="remarks" maxlength="500" rows="2" placeholder="Ex.: Depende da aprovação do cliente; não mexer no banco de produção..."></textarea>
+        </div>
+
+        <div class="field-group">
+          <label for="new-task-input">☑️ Checklist de tarefas</label>
+          <div class="task-adder">
+            <input id="new-task-input" type="text" maxlength="120" placeholder="Digite uma subtarefa e clique em +" />
+            <button id="add-task-btn" class="button button--ghost" type="button" aria-label="Adicionar tarefa">+</button>
+          </div>
+          <ul id="modal-tasks-list" class="modal-tasks-list"></ul>
+        </div>
+
+        <p id="note-feedback" class="feedback" role="status" aria-live="polite"></p>
+
+        <div class="note-form__actions">
+          <button id="cancel-edit" class="button button--ghost" type="button">Cancelar</button>
+          <button id="save-note" class="button button--primary" type="submit">Salvar cartão</button>
+        </div>
+      </form>
+    </dialog>
+  </body>
+</html>

@@ -1,0 +1,55 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function ownsUserSpace(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function validNote(data, userId) {
+      return data.keys().hasOnly([
+          'title', 'content', 'status', 'tag', 'dueDate',
+          'priority', 'remarks', 'tasks',
+          'order', 'userId', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasAll([
+          'title', 'content', 'status', 'tag', 'dueDate',
+          'priority', 'remarks', 'tasks', 'order', 'userId'
+        ])
+        && data.userId == userId
+        && data.title is string
+        && data.title.size() > 0
+        && data.title.size() <= 80
+        && data.content is string
+        && data.content.size() <= 1000
+        && data.status in ['pendente', 'desenvolvimento', 'concluido']
+        && data.tag is string
+        && data.tag.size() <= 24
+        && data.dueDate is string
+        && (data.dueDate == '' || data.dueDate.matches('^\\d{4}-\\d{2}-\\d{2}$'))
+        && data.priority in ['baixa', 'media', 'alta', 'critica']
+        && data.remarks is string
+        && data.remarks.size() <= 500
+        && data.tasks is list
+        && data.tasks.size() <= 30
+        && data.order is number;
+    }
+
+    match /users/{userId}/notes/{noteId} {
+      allow read: if ownsUserSpace(userId);
+      allow create: if ownsUserSpace(userId) && validNote(request.resource.data, userId);
+      allow update: if ownsUserSpace(userId)
+        && resource.data.userId == userId
+        && validNote(request.resource.data, userId);
+      allow delete: if ownsUserSpace(userId) && resource.data.userId == userId;
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

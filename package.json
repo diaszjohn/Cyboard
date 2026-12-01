@@ -1,0 +1,28 @@
+{
+  "name": "notas-kanban-aula",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "test": "vitest run tests/domain.test.js tests/ui.test.js",
+    "test:watch": "vitest",
+    "test:rules": "firebase emulators:exec --project notas-kanban-aula --only firestore \"vitest run tests/firestore.rules.test.js\"",
+    "check": "npm test && npm run test:rules && npm run build"
+  },
+  "dependencies": {
+    "firebase": "^13.4.0"
+  },
+  "devDependencies": {
+    "@firebase/rules-unit-testing": "^6.0.0",
+    "firebase-tools": "^15.6.0",
+    "jsdom": "^27.2.0",
+    "vite": "^7.2.4",
+    "vitest": "^4.0.14"
+  },
+  "overrides": {
+    "@grpc/grpc-js": "^1.14.7"
+  }
+}
